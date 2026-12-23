@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Encuadre">
+  <title>Encuadre — Cámara y Estudio Analógico</title>
+  <script>
+    // Inyección dinámica del manifest.json para soporte PWA en Android
+    (function setupPWAManifest() {
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+        <rect width="512" height="512" rx="112" fill="#0a0a0a"/>
+        <rect x="64" y="64" width="384" height="384" rx="80" fill="none" stroke="#f59e0b" stroke-width="18"/>
+        <circle cx="256" cy="256" r="88" fill="none" stroke="#f4f4f5" stroke-width="22"/>
+        <circle cx="256" cy="256" r="34" fill="#f59e0b"/>
+      </svg>`;
+      const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+      const manifest = {
+        name: 'Encuadre — Cámara y Estudio Analógico',
+        short_name: 'Encuadre',
+        start_url: '.',
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#0a0a0a',
+        theme_color: '#0a0a0a',
+        icons: [
+          { src: iconUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: iconUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+        ]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const manifestUrl = URL.createObjectURL(manifestBlob);
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = manifestUrl;
+      document.head.appendChild(link);
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            surface: '#0a0a0a',
+            panel: '#141414',
+            elevated: '#1c1c1c',
+            borderSubtle: 'rgba(255,255,255,0.08)',
+            accent: '#f59e0b',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #0a0a0a;
+      color: #f4f4f5;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: 'Inter', sans-serif;
+    }
+    /* Custom minimalist range slider */
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2px solid #0a0a0a;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+      cursor: pointer;
+    }
+    input[type="range"].studio-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2px solid #0a0a0a;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+      cursor: pointer;
+    }
+    /* Hide scrollbars on horizontal film strips */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Subtle shutter flash animation */
+    @keyframes shutterFlash {
+      0% { opacity: 0.85; }
+      100% { opacity: 0; }
+    }
+    .animate-flash {
+      animation: shutterFlash 260ms ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-surface text-zinc-100 flex flex-col justify-between h-[100dvh] w-full overflow-hidden">
+
+  <!-- Hidden file input for photo upload fallback / direct import -->
+  <input id="fileInput" type="file" accept="image/*" class="hidden" />
+
+  <!-- Top Minimal Bar -->
+  <header class="flex items-center justify-between px-4 py-3 bg-surface/90 backdrop-blur-md border-b border-borderSubtle shrink-0 z-30">
+    <div class="flex items-center gap-2.5">
+      <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+      <span class="text-xs font-medium tracking-[0.22em] uppercase text-zinc-200">Encuadre</span>
+    </div>
+
+    <!-- Contextual Header Actions -->
+    <div id="cameraTopActions" class="flex items-center gap-2">
+      <button id="btnToggleGridMenu" class="px-2.5 py-1.5 rounded-lg bg-elevated border border-borderSubtle text-[11px] font-medium text-zinc-300 active:scale-95 transition">
+        Rejilla
+      </button>
+      <button id="btnTogglePoseMenu" class="px-2.5 py-1.5 rounded-lg bg-elevated border border-borderSubtle text-[11px] font-medium text-zinc-300 active:scale-95 transition">
+        Guía Pose
+      </button>
+      <button id="btnSwitchCamera" title="Cambiar cámara" class="p-1.5 rounded-lg bg-elevated border border-borderSubtle text-zinc-300 active:scale-95 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+          <path d="M3 3v5h5"/>
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+          <path d="M16 16h5v5"/>
+        </svg>
+      </button>
+    </div>
+
+    <div id="editorTopActions" class="hidden flex items-center gap-2">
+      <button id="btnResetEditor" class="px-2.5 py-1.5 rounded-lg bg-elevated border border-borderSubtle text-[11px] font-medium text-zinc-300 active:scale-95 transition">
+        Restablecer
+      </button>
+      <button id="btnDownloadPNG" class="px-2.5 py-1.5 rounded-lg bg-elevated border border-amber-500/40 text-amber-400 text-[11px] font-medium active:scale-95 transition">
+        PNG
+      </button>
+      <button id="btnDownloadPhoto" class="px-3 py-1.5 rounded-lg bg-amber-500 text-zinc-950 text-[11px] font-semibold active:scale-95 transition">
+        JPEG
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="relative flex-1 w-full overflow-hidden flex flex-col">
+
+    <!-- ==================== VIEW 1: CAMERA ==================== -->
+    <section id="viewCamera" class="flex-1 flex flex-col h-full w-full overflow-hidden">
+
+      <!-- Viewfinder Container -->
+      <div class="relative flex-1 w-full bg-black overflow-hidden flex items-center justify-center">
+        <!-- Live Video Stream -->
+        <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover transition-[filter] duration-200"></video>
+
+        <!-- Fallback State when camera is unavailable -->
+        <div id="cameraFallback" class="hidden absolute inset-0 flex flex-col items-center justify-center px-6 text-center bg-panel z-10">
+          <svg class="w-10 h-10 text-zinc-600 mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+            <line x1="2" y1="2" x2="22" y2="22"/>
+          </svg>
+          <p class="text-sm font-medium text-zinc-200 mb-1">Cámara no disponible</p>
+          <p class="text-xs text-zinc-500 max-w-xs mb-5">Concede permiso de cámara o importa una fotografía desde tu galería para editarla con estilos analógicos.</p>
+          <div class="flex items-center gap-2.5">
+            <button id="btnRetryCamera" class="px-4 py-2 rounded-xl bg-elevated border border-borderSubtle text-xs font-medium text-zinc-200 active:scale-95 transition">
+              Reintentar
+            </button>
+            <button id="btnUploadFallback" class="px-4 py-2 rounded-xl bg-amber-500 text-zinc-950 text-xs font-semibold active:scale-95 transition">
+              Subir foto
+            </button>
+          </div>
+        </div>
+
+        <!-- Composition Grid Overlay (SVG) -->
+        <div id="gridOverlay" class="pointer-events-none absolute inset-0 z-10 opacity-75"></div>
+
+        <!-- Pose / Silhouette Guide Overlay (SVG) -->
+        <div id="poseOverlay" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center opacity-70"></div>
+
+        <!-- Shutter Flash Overlay -->
+        <div id="shutterFlash" class="pointer-events-none absolute inset-0 bg-white opacity-0 z-20"></div>
+
+        <!-- Floating AI Coach Tip Card -->
+        <div id="aiCoachCard" class="hidden absolute top-3 left-3 right-3 z-20 bg-surface/90 backdrop-blur-md border border-amber-500/30 rounded-xl p-3 shadow-2xl">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-1.5 mb-1">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+              <span class="text-[10px] font-mono uppercase tracking-wider text-amber-400">Asistente IA</span>
+            </div>
+            <button id="btnCloseAiCard" class="text-zinc-500 hover:text-zinc-200 p-0.5">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+          </div>
+          <p id="aiCoachText" class="text-xs leading-relaxed text-zinc-200"></p>
+        </div>
+
+        <!-- Popover Drawer: Grid Selector -->
+        <div id="gridMenu" class="hidden absolute top-3 left-3 right-3 z-30 bg-panel/95 backdrop-blur-md border border-borderSubtle rounded-xl p-2 shadow-2xl">
+          <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+            <button data-grid="none" class="grid-option px-2 py-2 rounded-lg text-[11px] font-medium bg-elevated text-zinc-300 active:scale-95 transition">Ninguna</button>
+            <button data-grid="thirds" class="grid-option px-2 py-2 rounded-lg text-[11px] font-medium bg-amber-500 text-zinc-950 active:scale-95 transition">Tercios</button>
+            <button data-grid="golden" class="grid-option px-2 py-2 rounded-lg text-[11px] font-medium bg-elevated text-zinc-300 active:scale-95 transition">Áurea</button>
+            <button data-grid="diagonals" class="grid-option px-2 py-2 rounded-lg text-[11px] font-medium bg-elevated text-zinc-300 active:scale-95 transition">Diagonales</button>
+            <button data-grid="level" class="grid-option px-2 py-2 rounded-lg text-[11px] font-medium bg-elevated text-zinc-300 active:scale-95 transition">Nivel</button>
+          </div>
+        </div>
+
+        <!-- Popover Drawer: Pose Selector -->
+        <div id="poseMenu" class="hidden absolute top-3 left-3 right-3 z-30 bg-panel/95 backdrop-blur-md border border-borderSubtle rounded-xl p-2 shadow-2xl">
+          <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+            <button data-pose="none" class="pose-option px-2 py-2 rounded-lg text-[11px] font-medium bg-amber-500 text-zinc-950 active:scale-95 transition">Ninguna</button>
+            <button data-pose="portrait" class="pose-option px-2 py-2 rounded-lg text-[11px] font-medium bg-elevated text-zinc-300 active:scale-95 transition">Retrato</button>
+            <button data-pose="fullbody" class="pose-option px-2 py-2 rounded-lg text-[11px] font-medium bg-elevated text-zinc-300 active:scale-95 transition">Cuerpo entero</button>
+            <button data-pose="mirror" class="pose-option px-2 py-2 rounded-lg text-[11px] font-medium bg-elevated text-zinc-300 active:scale-95 transition">Selfie espejo</button>
+            <button data-pose="landscape" class="pose-option px-2 py-2 rounded-lg text-[11px] font-medium bg-elevated text-zinc-300 active:scale-95 transition">Paisaje/Objeto</button>
+          </div>
+        </div>
+
+        <!-- Subtle Film Stock Indicator Pill -->
+        <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none">
+          <span id="activeFilmLabel" class="px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-sm border border-white/10 font-mono text-[10px] tracking-widest uppercase text-zinc-200">
+            Original
+          </span>
+        </div>
+      </div>
+
+      <!-- Camera Controls Deck -->
+      <div class="bg-panel border-t border-borderSubtle px-3 pt-3 pb-4 shrink-0">
+        <!-- Live Film Stock Strip -->
+        <div id="cameraFilmStrip" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-3 mb-2">
+          <!-- Populated by JS -->
+        </div>
+
+        <!-- Primary Shutter Row -->
+        <div class="flex items-center justify-around max-w-sm mx-auto">
+          <!-- Upload from gallery -->
+          <button id="btnUploadFromCam" class="flex flex-col items-center justify-center w-14 h-14 rounded-2xl bg-elevated border border-borderSubtle text-zinc-300 active:scale-95 transition">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+              <circle cx="8.5" cy="8.5" r="1.5"/>
+              <polyline points="21 15 16 10 5 21"/>
+            </svg>
+            <span class="text-[9px] mt-1 tracking-wide uppercase text-zinc-400">Galería</span>
+          </button>
+
+          <!-- Shutter Button -->
+          <button id="btnShutter" aria-label="Tomar foto" class="relative w-[72px] h-[72px] rounded-full border-[3px] border-zinc-200 flex items-center justify-center active:scale-90 transition">
+            <span class="w-[58px] h-[58px] rounded-full bg-zinc-100 block shadow-inner"></span>
+          </button>
+
+          <!-- AI Coach Button -->
+          <button id="btnAiCoach" class="flex flex-col items-center justify-center w-14 h-14 rounded-2xl bg-elevated border border-amber-500/30 text-amber-400 active:scale-95 transition">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/>
+            </svg>
+            <span id="aiCoachBtnLabel" class="text-[9px] mt-1 tracking-wide uppercase">IA Coach</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: EDITOR ==================== -->
+    <section id="viewEditor" class="hidden flex-1 flex flex-col h-full w-full overflow-hidden">
+
+      <!-- Canvas Stage -->
+      <div class="relative flex-1 w-full bg-black flex items-center justify-center p-3 overflow-hidden">
+        <canvas id="editorCanvas" class="max-w-full max-h-full rounded-lg shadow-2xl hidden"></canvas>
+
+        <!-- Real Captured Resolution Badge -->
+        <div id="resolutionBadge" class="hidden absolute top-3 right-3 z-20 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/10 font-mono text-[10px] tracking-wide text-zinc-200">
+          —
+        </div>
+
+        <!-- Empty Editor State -->
+        <div id="editorEmptyState" class="flex flex-col items-center justify-center text-center px-6">
+          <svg class="w-10 h-10 text-zinc-600 mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <polyline points="21 15 16 10 5 21"/>
+          </svg>
+          <p class="text-sm font-medium text-zinc-200 mb-1">Sin fotografía cargada</p>
+          <p class="text-xs text-zinc-500 max-w-xs mb-5">Captura una escena desde la cámara o sube una imagen de tu dispositivo para revelarla.</p>
+          <div class="flex items-center gap-2.5">
+            <button id="btnGoToCamFromEditor" class="px-4 py-2 rounded-xl bg-elevated border border-borderSubtle text-xs font-medium text-zinc-200 active:scale-95 transition">
+              Abrir cámara
+            </button>
+            <button id="btnUploadFromEditor" class="px-4 py-2 rounded-xl bg-amber-500 text-zinc-950 text-xs font-semibold active:scale-95 transition">
+              Subir foto
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Editor Controls Panel -->
+      <div class="bg-panel border-t border-borderSubtle px-4 pt-3 pb-4 shrink-0 max-h-[44dvh] overflow-y-auto no-scrollbar">
+
+        <!-- Editor Sub-tabs: Filtros / Ajustes -->
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-1.5 bg-elevated p-1 rounded-lg border border-borderSubtle">
+            <button id="tabEditorAdjust" class="px-3 py-1 rounded-md text-[11px] font-medium bg-zinc-100 text-zinc-950 transition">Ajustes</button>
+            <button id="tabEditorFilters" class="px-3 py-1 rounded-md text-[11px] font-medium text-zinc-400 transition">Carretes</button>
+          </div>
+
+          <!-- Classic 90s Date Stamp Toggle -->
+          <button id="btnToggleDateStamp" class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-elevated border border-borderSubtle text-[11px] font-medium text-zinc-400 active:scale-95 transition">
+            <span id="dateStampDot" class="w-1.5 h-1.5 rounded-full bg-zinc-600"></span>
+            Fecha 90s
+          </button>
+        </div>
+
+        <!-- Sliders Panel -->
+        <div id="panelAdjustments" class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+            <!-- Exposicion -->
+            <div>
+              <div class="flex justify-between text-[11px] mb-1.5">
+                <span class="text-zinc-300">Exposición</span>
+                <span id="valExposure" class="font-mono text-zinc-400">0</span>
+              </div>
+              <input id="sliderExposure" type="range" min="-50" max="50" value="0" class="studio-slider">
+            </div>
+            <!-- Contraste -->
+            <div>
+              <div class="flex justify-between text-[11px] mb-1.5">
+                <span class="text-zinc-300">Contraste</span>
+                <span id="valContrast" class="font-mono text-zinc-400">0</span>
+              </div>
+              <input id="sliderContrast" type="range" min="-50" max="50" value="0" class="studio-slider">
+            </div>
+            <!-- Saturacion -->
+            <div>
+              <div class="flex justify-between text-[11px] mb-1.5">
+                <span class="text-zinc-300">Saturación</span>
+                <span id="valSaturation" class="font-mono text-zinc-400">0</span>
+              </div>
+              <input id="sliderSaturation" type="range" min="-100" max="100" value="0" class="studio-slider">
+            </div>
+            <!-- Calidez -->
+            <div>
+              <div class="flex justify-between text-[11px] mb-1.5">
+                <span class="text-zinc-300">Calidez</span>
+                <span id="valWarmth" class="font-mono text-zinc-400">0</span>
+              </div>
+              <input id="sliderWarmth" type="range" min="0" max="60" value="0" class="studio-slider">
+            </div>
+            <!-- Grano analogico -->
+            <div>
+              <div class="flex justify-between text-[11px] mb-1.5">
+                <span class="text-zinc-300">Grano analógico</span>
+                <span id="valGrain" class="font-mono text-zinc-400">0</span>
+              </div>
+              <input id="sliderGrain" type="range" min="0" max="60" value="0" class="studio-slider">
+            </div>
+            <!-- Vineta -->
+            <div>
+              <div class="flex justify-between text-[11px] mb-1.5">
+                <span class="text-zinc-300">Viñeta</span>
+                <span id="valVignette" class="font-mono text-zinc-400">0</span>
+              </div>
+              <input id="sliderVignette" type="range" min="0" max="80" value="0" class="studio-slider">
+            </div>
+          </div>
+        </div>
+
+        <!-- Editor Film Strip Panel -->
+        <div id="panelFilters" class="hidden">
+          <div id="editorFilmStrip" class="flex items-center gap-2 overflow-x-auto no-scrollbar py-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Custom Toast Notification (No alert/confirm) -->
+    <div id="toast" class="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-zinc-900/95 border border-white/10 text-xs text-zinc-200 shadow-2xl opacity-0 transition-opacity duration-200 whitespace-nowrap">
+      Mensaje
+    </div>
+  </main>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="flex items-center justify-around bg-surface border-t border-borderSubtle py-2.5 shrink-0 z-30">
+    <button id="navCamera" class="flex flex-col items-center gap-1 px-6 py-1 text-amber-400 transition">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+        <circle cx="12" cy="13" r="3"/>
+      </svg>
+      <span class="text-[10px] font-medium tracking-wide">Cámara</span>
+    </button>
+
+    <button id="navEditor" class="flex flex-col items-center gap-1 px-6 py-1 text-zinc-500 transition">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="4" y1="21" x2="4" y2="14"/>
+        <line x1="4" y1="10" x2="4" y2="3"/>
+        <line x1="12" y1="21" x2="12" y2="12"/>
+        <line x1="12" y1="8" x2="12" y2="3"/>
+        <line x1="20" y1="21" x2="20" y2="16"/>
+        <line x1="20" y1="12" x2="20" y2="3"/>
+        <line x1="1" y1="14" x2="7" y2="14"/>
+        <line x1="9" y1="8" x2="15" y2="8"/>
+        <line x1="17" y1="16" x2="23" y2="16"/>
+      </svg>
+      <span class="text-[10px] font-medium tracking-wide">Editor</span>
+    </button>
+  </nav>
+
+  <script>
+    /**
+     * ENCUADRE — Lógica principal de cámara, guías de encuadre, IA Coach (Gemini) y revelador analógico.
+     */
+
+    // --- 1. DEFINICIÓN DE CARRETES / FILTROS ---
+    const FILM_PRESETS = [
+      { id: 'original', name: 'Original', css: 'none', swatch: '#52525b' },
+      { id: 'portra400', name: 'Portra 400', css: 'contrast(1.06) brightness(1.05) saturate(1.12) sepia(0.14)', swatch: '#d6a27e' },
+      { id: 'trix400', name: 'Tri-X 400', css: 'grayscale(1) contrast(1.38) brightness(0.98)', swatch: '#a1a1aa' },
+      { id: 'cinestill800t', name: 'Cinestill 800T', css: 'contrast(1.12) brightness(0.98) saturate(1.2) hue-rotate(-8deg)', swatch: '#38bdf8' },
+      { id: 'velvia', name: 'Fuji Velvia', css: 'contrast(1.18) saturate(1.42) brightness(0.97)', swatch: '#34d399' },
+      { id: 'disposable', name: 'Disposable 90s', css: 'contrast(1.12) brightness(1.06) saturate(0.92) sepia(0.24) hue-rotate(4deg)', swatch: '#eab308' },
+    ];
+
+    // --- 2. PLANTILLAS SVG DE REJILLAS ---
+    const GRID_SVGS = {
+      none: '',
+      thirds: `
+        <svg class="w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <line x1="33.33" y1="0" x2="33.33" y2="100" stroke="rgba(255,255,255,0.45)" stroke-width="0.3"/>
+          <line x1="66.66" y1="0" x2="66.66" y2="100" stroke="rgba(255,255,255,0.45)" stroke-width="0.3"/>
+          <line x1="0" y1="33.33" x2="100" y2="33.33" stroke="rgba(255,255,255,0.45)" stroke-width="0.3"/>
+          <line x1="0" y1="66.66" x2="100" y2="66.66" stroke="rgba(255,255,255,0.45)" stroke-width="0.3"/>
+        </svg>`,
+      golden: `
+        <svg class="w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <line x1="38.2" y1="0" x2="38.2" y2="100" stroke="rgba(245,158,11,0.5)" stroke-width="0.3"/>
+          <line x1="61.8" y1="0" x2="61.8" y2="100" stroke="rgba(245,158,11,0.5)" stroke-width="0.3"/>
+          <line x1="0" y1="38.2" x2="100" y2="38.2" stroke="rgba(245,158,11,0.5)" stroke-width="0.3"/>
+          <line x1="0" y1="61.8" x2="100" y2="61.8" stroke="rgba(245,158,11,0.5)" stroke-width="0.3"/>
+          <path d="M 0 100 Q 0 0 100 0 M 61.8 0 Q 100 0 100 38.2 Q 100 61.8 61.8 61.8" fill="none" stroke="rgba(245,158,11,0.55)" stroke-width="0.35"/>
+        </svg>`,
+      diagonals: `
+        <svg class="w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <line x1="0" y1="0" x2="100" y2="100" stroke="rgba(255,255,255,0.4)" stroke-width="0.3"/>
+          <line x1="100" y1="0" x2="0" y2="100" stroke="rgba(255,255,255,0.4)" stroke-width="0.3"/>
+        </svg>`,
+      level: `
+        <svg class="w-full h-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+          <line x1="20" y1="50" x2="43" y2="50" stroke="rgba(245,158,11,0.8)" stroke-width="0.4"/>
+          <line x1="57" y1="50" x2="80" y2="50" stroke="rgba(245,158,11,0.8)" stroke-width="0.4"/>
+          <circle cx="50" cy="50" r="1.2" fill="none" stroke="rgba(245,158,11,0.9)" stroke-width="0.4"/>
+        </svg>`,
+    };
+
+    // --- 3. PLANTILLAS SVG DE GUÍAS DE POSE ---
+    const POSE_SVGS = {
+      none: '',
+      portrait: `
+        <svg class="w-64 h-80 max-h-[75%]" viewBox="0 0 200 260" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="1.6" stroke-dasharray="5 5">
+          <ellipse cx="100" cy="82" rx="40" ry="52"/>
+          <path d="M 30 250 C 30 185, 62 152, 100 152 C 138 152, 170 185, 170 250"/>
+          <line x1="72" y1="74" x2="128" y2="74" stroke="rgba(245,158,11,0.65)" stroke-dasharray="2 3"/>
+        </svg>`,
+      fullbody: `
+        <svg class="w-56 h-[82%]" viewBox="0 0 180 340" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.5" stroke-dasharray="5 5">
+          <circle cx="90" cy="42" r="22"/>
+          <path d="M 62 82 Q 90 70 118 82 L 130 165 L 116 170 L 108 112 L 104 205 L 116 322 L 96 322 L 90 225 L 84 322 L 64 322 L 76 205 L 72 112 L 64 170 L 50 165 Z"/>
+        </svg>`,
+      mirror: `
+        <svg class="w-64 h-[80%]" viewBox="0 0 200 300" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.5" stroke-dasharray="5 5">
+          <ellipse cx="100" cy="68" rx="28" ry="35"/>
+          <path d="M 48 285 L 58 140 Q 100 115 142 140 L 152 285"/>
+          <rect x="78" y="138" width="26" height="46" rx="4" stroke="rgba(245,158,11,0.75)" stroke-dasharray="none"/>
+        </svg>`,
+      landscape: `
+        <svg class="w-full h-full p-8" viewBox="0 0 300 200" fill="none" stroke="rgba(255,255,255,0.5)" stroke-width="1.4" stroke-dasharray="5 5">
+          <rect x="40" y="30" width="220" height="140" rx="6"/>
+          <line x1="40" y1="128" x2="260" y2="128" stroke="rgba(245,158,11,0.65)"/>
+          <circle cx="150" cy="95" r="24"/>
+        </svg>`,
+    };
+
+    // --- 4. ESTADO DE LA APLICACIÓN ---
+    const state = {
+      activeTab: 'camera',
+      facingMode: 'environment',
+      stream: null,
+      activeGrid: 'thirds',
+      activePose: 'none',
+      activeFilmId: 'original',
+      sourceImage: null, // HTMLImageElement
+      dateStamp: false,
+      adjustments: {
+        exposure: 0,
+        contrast: 0,
+        saturation: 0,
+        warmth: 0,
+        grain: 0,
+        vignette: 0,
+      }
+    };
+
+    // --- 5. REFERENCIAS AL DOM ---
+    const els = {
+      viewCamera: document.getElementById('viewCamera'),
+      viewEditor: document.getElementById('viewEditor'),
+      navCamera: document.getElementById('navCamera'),
+      navEditor: document.getElementById('navEditor'),
+      cameraTopActions: document.getElementById('cameraTopActions'),
+      editorTopActions: document.getElementById('editorTopActions'),
+      cameraVideo: document.getElementById('cameraVideo'),
+      cameraFallback: document.getElementById('cameraFallback'),
+      gridOverlay: document.getElementById('gridOverlay'),
+      poseOverlay: document.getElementById('poseOverlay'),
+      gridMenu: document.getElementById('gridMenu'),
+      poseMenu: document.getElementById('poseMenu'),
+      btnToggleGridMenu: document.getElementById('btnToggleGridMenu'),
+      btnTogglePoseMenu: document.getElementById('btnTogglePoseMenu'),
+      btnSwitchCamera: document.getElementById('btnSwitchCamera'),
+      btnRetryCamera: document.getElementById('btnRetryCamera'),
+      btnUploadFallback: document.getElementById('btnUploadFallback'),
+      btnUploadFromCam: document.getElementById('btnUploadFromCam'),
+      btnUploadFromEditor: document.getElementById('btnUploadFromEditor'),
+      btnGoToCamFromEditor: document.getElementById('btnGoToCamFromEditor'),
+      btnShutter: document.getElementById('btnShutter'),
+      shutterFlash: document.getElementById('shutterFlash'),
+      btnAiCoach: document.getElementById('btnAiCoach'),
+      aiCoachBtnLabel: document.getElementById('aiCoachBtnLabel'),
+      aiCoachCard: document.getElementById('aiCoachCard'),
+      aiCoachText: document.getElementById('aiCoachText'),
+      btnCloseAiCard: document.getElementById('btnCloseAiCard'),
+      activeFilmLabel: document.getElementById('activeFilmLabel'),
+      cameraFilmStrip: document.getElementById('cameraFilmStrip'),
+      editorFilmStrip: document.getElementById('editorFilmStrip'),
+      fileInput: document.getElementById('fileInput'),
+      editorCanvas: document.getElementById('editorCanvas'),
+      editorEmptyState: document.getElementById('editorEmptyState'),
+      resolutionBadge: document.getElementById('resolutionBadge'),
+      btnResetEditor: document.getElementById('btnResetEditor'),
+      btnDownloadPhoto: document.getElementById('btnDownloadPhoto'),
+      btnDownloadPNG: document.getElementById('btnDownloadPNG'),
+      btnToggleDateStamp: document.getElementById('btnToggleDateStamp'),
+      dateStampDot: document.getElementById('dateStampDot'),
+      tabEditorAdjust: document.getElementById('tabEditorAdjust'),
+      tabEditorFilters: document.getElementById('tabEditorFilters'),
+      panelAdjustments: document.getElementById('panelAdjustments'),
+      panelFilters: document.getElementById('panelFilters'),
+      toast: document.getElementById('toast'),
+      sliders: {
+        exposure: document.getElementById('sliderExposure'),
+        contrast: document.getElementById('sliderContrast'),
+        saturation: document.getElementById('sliderSaturation'),
+        warmth: document.getElementById('sliderWarmth'),
+        grain: document.getElementById('sliderGrain'),
+        vignette: document.getElementById('sliderVignette'),
+      },
+      sliderVals: {
+        exposure: document.getElementById('valExposure'),
+        contrast: document.getElementById('valContrast'),
+        saturation: document.getElementById('valSaturation'),
+        warmth: document.getElementById('valWarmth'),
+        grain: document.getElementById('valGrain'),
+        vignette: document.getElementById('valVignette'),
+      }
+    };
+
+    // --- 6. UTILIDADES ---
+    let toastTimer;
+    function showToast(msg) {
+      els.toast.textContent = msg;
+      els.toast.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        els.toast.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    function getActiveFilm() {
+      return FILM_PRESETS.find(f => f.id === state.activeFilmId) || FILM_PRESETS[0];
+    }
+
+    // --- 7. CÁMARA EN VIVO ---
+    async function startCamera() {
+      if (state.stream) {
+        state.stream.getTracks().forEach(t => t.stop());
+        state.stream = null;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        els.cameraFallback.classList.remove('hidden');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: state.facingMode },
+            width: { ideal: 4096 },
+            height: { ideal: 3072 }
+          },
+          audio: false
+        });
+        state.stream = stream;
+        els.cameraVideo.srcObject = stream;
+        els.cameraFallback.classList.add('hidden');
+        applyCameraFilmPreview();
+      } catch (err) {
+        els.cameraFallback.classList.remove('hidden');
+      }
+    }
+
+    function applyCameraFilmPreview() {
+      const film = getActiveFilm();
+      els.cameraVideo.style.filter = film.css;
+      els.activeFilmLabel.textContent = film.name;
+      // Espejar si es cámara frontal
+      els.cameraVideo.style.transform = state.facingMode === 'user' ? 'scaleX(-1)' : 'none';
+    }
+
+    // --- 8. RENDERIZADO DE SELECTORES DE CARRETE ---
+    function renderFilmStrips() {
+      const buildButtons = (container, onSelect) => {
+        container.innerHTML = '';
+        FILM_PRESETS.forEach(preset => {
+          const isActive = preset.id === state.activeFilmId;
+          const btn = document.createElement('button');
+          btn.className = `shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full border text-[11px] font-medium transition active:scale-95 ${
+            isActive
+              ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
+              : 'bg-elevated text-zinc-300 border-borderSubtle'
+          }`;
+          btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full border border-black/20" style="background:${preset.swatch}"></span><span>${preset.name}</span>`;
+          btn.addEventListener('click', () => {
+            state.activeFilmId = preset.id;
+            renderFilmStrips();
+            onSelect();
+          });
+          container.appendChild(btn);
+        });
+      };
+
+      buildButtons(els.cameraFilmStrip, applyCameraFilmPreview);
+      buildButtons(els.editorFilmStrip, renderEditorCanvas);
+    }
+
+    // --- 9. REJILLAS Y GUÍAS DE POSE ---
+    function setGrid(gridId) {
+      state.activeGrid = gridId;
+      els.gridOverlay.innerHTML = GRID_SVGS[gridId] || '';
+      document.querySelectorAll('.grid-option').forEach(btn => {
+        const active = btn.dataset.grid === gridId;
+        btn.className = `grid-option px-2 py-2 rounded-lg text-[11px] font-medium active:scale-95 transition ${
+          active ? 'bg-amber-500 text-zinc-950' : 'bg-elevated text-zinc-300'
+        }`;
+      });
+    }
+
+    function setPose(poseId) {
+      state.activePose = poseId;
+      els.poseOverlay.innerHTML = POSE_SVGS[poseId] || '';
+      document.querySelectorAll('.pose-option').forEach(btn => {
+        const active = btn.dataset.pose === poseId;
+        btn.className = `pose-option px-2 py-2 rounded-lg text-[11px] font-medium active:scale-95 transition ${
+          active ? 'bg-amber-500 text-zinc-950' : 'bg-elevated text-zinc-300'
+        }`;
+      });
+    }
+
+    // --- 10. ASISTENTE DE ENCUADRE IA (GEMINI API) ---
+    async function requestAiCoach() {
+      if (!state.stream || !els.cameraVideo.videoWidth) {
+        showToast('Activa la cámara para analizar el encuadre');
+        return;
+      }
+
+      els.aiCoachBtnLabel.textContent = 'Analizando';
+      els.btnAiCoach.disabled = true;
+
+      try {
+        // Capturar frame en baja resolución para envío rápido
+        const tempCanvas = document.createElement('canvas');
+        const maxW = 512;
+        const scale = maxW / els.cameraVideo.videoWidth;
+        tempCanvas.width = maxW;
+        tempCanvas.height = Math.round(els.cameraVideo.videoHeight * scale);
+        const ctx = tempCanvas.getContext('2d');
+        if (state.facingMode === 'user') {
+          ctx.translate(tempCanvas.width, 0);
+          ctx.scale(-1, 1);
+        }
+        ctx.drawImage(els.cameraVideo, 0, 0, tempCanvas.width, tempCanvas.height);
+        const base64Data = tempCanvas.toDataURL('image/jpeg', 0.75).split(',')[1];
+
+        const apiKey = '';
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+        const payload = {
+          contents: [{
+            role: 'user',
+            parts: [
+              {
+                text: 'Eres un director de fotografía experto. Mira este encuadre en vivo y dame exactamente 1 o 2 consejos MUY breves, directos y prácticos en español sobre encuadre, luz, ángulo o pose para mejorar la foto ahora mismo. Sin saludos ni introducciones.'
+              },
+              {
+                inlineData: {
+                  mimeType: 'image/jpeg',
+                  data: base64Data
+                }
+              }
+            ]
+          }]
+        };
+
+        const response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) throw new Error('Error de red');
+        const result = await response.json();
+        const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+        if (text) {
+          els.aiCoachText.textContent = text.trim();
+          els.aiCoachCard.classList.remove('hidden');
+        } else {
+          throw new Error('Sin respuesta');
+        }
+      } catch (err) {
+        els.aiCoachText.textContent = 'No se pudo conectar con el asistente IA en este momento. Revisa tu conexión o inténtalo de nuevo.';
+        els.aiCoachCard.classList.remove('hidden');
+      } finally {
+        els.aiCoachBtnLabel.textContent = 'IA Coach';
+        els.btnAiCoach.disabled = false;
+      }
+    }
+
+    // --- 11. CAPTURA Y CARGA DE IMÁGENES ---
+    async function captureFromCamera() {
+      if (!state.stream || !els.cameraVideo.videoWidth) {
+        els.fileInput.click();
+        return;
+      }
+
+      // Efecto flash de obturador
+      els.shutterFlash.classList.remove('animate-flash');
+      void els.shutterFlash.offsetWidth;
+      els.shutterFlash.classList.add('animate-flash');
+
+      const loadIntoEditor = (src, width, height, label) => {
+        const img = new Image();
+        img.onload = () => {
+          state.sourceImage = img;
+          els.resolutionBadge.textContent = `${img.naturalWidth || width}x${img.naturalHeight || height} px${label ? ' · ' + label : ''}`;
+          els.resolutionBadge.classList.remove('hidden');
+          switchTab('editor');
+          renderEditorCanvas();
+        };
+        img.src = src;
+      };
+
+      // Intentar captura nativa a máxima resolución con ImageCapture API (Chrome Android)
+      const track = state.stream.getVideoTracks()[0];
+      if (track && typeof ImageCapture !== 'undefined') {
+        try {
+          const imageCapture = new ImageCapture(track);
+          const blob = await imageCapture.takePhoto();
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            // Si es cámara frontal, espejar en un canvas a resolución completa para mantener coherencia visual
+            if (state.facingMode === 'user') {
+              const mCanvas = document.createElement('canvas');
+              mCanvas.width = img.naturalWidth;
+              mCanvas.height = img.naturalHeight;
+              const mCtx = mCanvas.getContext('2d');
+              mCtx.translate(mCanvas.width, 0);
+              mCtx.scale(-1, 1);
+              mCtx.drawImage(img, 0, 0);
+              URL.revokeObjectURL(url);
+              loadIntoEditor(mCanvas.toDataURL('image/png'), mCanvas.width, mCanvas.height, 'Sensor');
+            } else {
+              state.sourceImage = img;
+              els.resolutionBadge.textContent = `${img.naturalWidth}x${img.naturalHeight} px · Sensor`;
+              els.resolutionBadge.classList.remove('hidden');
+              switchTab('editor');
+              renderEditorCanvas();
+            }
+          };
+          img.src = url;
+          return;
+        } catch (err) {
+          // Fallback silencioso a captura de vídeo si takePhoto no está soportado o falla
+        }
+      }
+
+      // Fallback: captura directa del fotograma de vídeo a máxima resolución del stream
+      const capCanvas = document.createElement('canvas');
+      capCanvas.width = els.cameraVideo.videoWidth;
+      capCanvas.height = els.cameraVideo.videoHeight;
+      const ctx = capCanvas.getContext('2d');
+
+      if (state.facingMode === 'user') {
+        ctx.translate(capCanvas.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(els.cameraVideo, 0, 0, capCanvas.width, capCanvas.height);
+
+      loadIntoEditor(capCanvas.toDataURL('image/jpeg', 0.98), capCanvas.width, capCanvas.height, 'Vídeo');
+    }
+
+    function handleFileUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const img = new Image();
+        img.onload = () => {
+          state.sourceImage = img;
+          els.resolutionBadge.textContent = `${img.naturalWidth || img.width}x${img.naturalHeight || img.height} px`;
+          els.resolutionBadge.classList.remove('hidden');
+          switchTab('editor');
+          renderEditorCanvas();
+          showToast('Fotografía cargada');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    }
+
+    // --- 12. MOTOR DE REVELADO EN CANVAS ---
+    function renderEditorCanvas() {
+      const img = state.sourceImage;
+      if (!img) {
+        els.editorCanvas.classList.add('hidden');
+        els.editorEmptyState.classList.remove('hidden');
+        return;
+      }
+
+      els.editorEmptyState.classList.add('hidden');
+      els.editorCanvas.classList.remove('hidden');
+
+      const canvas = els.editorCanvas;
+      const w = img.naturalWidth || img.width;
+      let h = img.naturalHeight || img.height;
+
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+    function downloadPhoto(format = 'jpeg') {
+      if (!state.sourceImage) {
+        showToast('No hay foto para guardar');
+        return;
+      }
+      const isPng = format === 'png';
+      const mime = isPng ? 'image/png' : 'image/jpeg';
+      const ext = isPng ? 'png' : 'jpg';
+      const quality = isPng ? undefined : 0.98;
+
+      els.editorCanvas.toBlob(blob => {
+        if (!blob) {
+          showToast('Error al exportar la imagen');
+          return;
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.download = `encuadre_${Date.now()}.${ext}`;
+        link.href = url;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        showToast(isPng ? 'Fotografía guardada en PNG' : 'Fotografía guardada en JPEG (98%)');
+      }, mime, quality);
+    }
+
+      // Grano analógico procedural
+      if (adj.grain > 0) {
+        const amount = adj.grain * 0.85;
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+        for (let i = 0; i < data.length; i += 4) {
+          const noise = (Math.random() - 0.5) * amount;
+          data[i] = Math.min(255, Math.max(0, data[i] + noise));
+          data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + noise));
+          data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + noise));
+        }
+        ctx.putImageData(imgData, 0, 0);
+      }
+
+      // Sello de fecha analógico estilo años 90
+      if (state.dateStamp) {
+        const now = new Date();
+        const yy = String(now.getFullYear()).slice(-2);
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const dd = String(now.getDate()).padStart(2, '0');
+        const stampText = `'${yy} ${mm} ${dd}`;
+        const fontSize = Math.max(18, Math.round(w * 0.032));
+        ctx.save();
+        ctx.font = `600 ${fontSize}px "JetBrains Mono", monospace`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.fillStyle = '#ff6b1a';
+        ctx.shadowColor = 'rgba(255, 80, 0, 0.85)';
+        ctx.shadowBlur = Math.round(fontSize * 0.35);
+        ctx.fillText(stampText, w - Math.round(w * 0.04), h - Math.round(h * 0.04));
+        ctx.restore();
+      }
+    }
+
+    function resetEditor() {
+      state.adjustments = { exposure: 0, contrast: 0, saturation: 0, warmth: 0, grain: 0, vignette: 0 };
+      state.dateStamp = false;
+      Object.keys(els.sliders).forEach(key => {
+        els.sliders[key].value = 0;
+        els.sliderVals[key].textContent = '0';
+      });
+      els.dateStampDot.classList.replace('bg-amber-500', 'bg-zinc-600');
+      els.btnToggleDateStamp.classList.replace('text-amber-400', 'text-zinc-400');
+      renderEditorCanvas();
+      showToast('Ajustes restablecidos');
+    }
+
+    function downloadPhoto() {
+      if (!state.sourceImage) {
+        showToast('No hay foto para guardar');
+        return;
+      }
+      const link = document.createElement('a');
+      link.download = `encuadre_${Date.now()}.jpg`;
+      link.href = els.editorCanvas.toDataURL('image/jpeg', 0.94);
+      link.click();
+      showToast('Fotografía guardada en JPEG');
+    }
+
+    // --- 13. NAVEGACIÓN ---
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const isCam = tab === 'camera';
+      els.viewCamera.classList.toggle('hidden', !isCam);
+      els.viewEditor.classList.toggle('hidden', isCam);
+      els.cameraTopActions.classList.toggle('hidden', !isCam);
+      els.editorTopActions.classList.toggle('hidden', isCam);
+
+      els.navCamera.className = `flex flex-col items-center gap-1 px-6 py-1 transition ${isCam ? 'text-amber-400' : 'text-zinc-500'}`;
+      els.navEditor.className = `flex flex-col items-center gap-1 px-6 py-1 transition ${!isCam ? 'text-amber-400' : 'text-zinc-500'}`;
+    }
+
+    // --- 14. EVENT LISTENERS ---
+    function initEvents() {
+      els.navCamera.addEventListener('click', () => switchTab('camera'));
+      els.navEditor.addEventListener('click', () => switchTab('editor'));
+      els.btnGoToCamFromEditor.addEventListener('click', () => switchTab('camera'));
+
+      // Rejillas y Poses
+      els.btnToggleGridMenu.addEventListener('click', () => {
+        els.poseMenu.classList.add('hidden');
+        els.gridMenu.classList.toggle('hidden');
+      });
+      els.btnTogglePoseMenu.addEventListener('click', () => {
+        els.gridMenu.classList.add('hidden');
+        els.poseMenu.classList.toggle('hidden');
+      });
+      document.querySelectorAll('.grid-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setGrid(btn.dataset.grid);
+          els.gridMenu.classList.add('hidden');
+        });
+      });
+      document.querySelectorAll('.pose-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setPose(btn.dataset.pose);
+          els.poseMenu.classList.add('hidden');
+        });
+      });
+
+      // Cámara
+      els.btnSwitchCamera.addEventListener('click', () => {
+        state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+        startCamera();
+      });
+      els.btnRetryCamera.addEventListener('click', startCamera);
+      els.btnShutter.addEventListener('click', captureFromCamera);
+
+      // Subida de archivos
+      els.btnUploadFallback.addEventListener('click', () => els.fileInput.click());
+      els.btnUploadFromCam.addEventListener('click', () => els.fileInput.click());
+      els.btnUploadFromEditor.addEventListener('click', () => els.fileInput.click());
+      els.fileInput.addEventListener('change', handleFileUpload);
+
+      // AI Coach
+      els.btnAiCoach.addEventListener('click', requestAiCoach);
+      els.btnCloseAiCard.addEventListener('click', () => els.aiCoachCard.classList.add('hidden'));
+
+      // Editor Sub-tabs
+      els.tabEditorAdjust.addEventListener('click', () => {
+        els.panelAdjustments.classList.remove('hidden');
+        els.panelFilters.classList.add('hidden');
+        els.tabEditorAdjust.className = 'px-3 py-1 rounded-md text-[11px] font-medium bg-zinc-100 text-zinc-950 transition';
+        els.tabEditorFilters.className = 'px-3 py-1 rounded-md text-[11px] font-medium text-zinc-400 transition';
+      });
+      els.tabEditorFilters.addEventListener('click', () => {
+        els.panelFilters.classList.remove('hidden');
+        els.panelAdjustments.classList.add('hidden');
+        els.tabEditorFilters.className = 'px-3 py-1 rounded-md text-[11px] font-medium bg-zinc-100 text-zinc-950 transition';
+        els.tabEditorAdjust.className = 'px-3 py-1 rounded-md text-[11px] font-medium text-zinc-400 transition';
+      });
+
+      // Sliders del editor
+      Object.keys(els.sliders).forEach(key => {
+        els.sliders[key].addEventListener('input', e => {
+          const val = Number(e.target.value);
+          state.adjustments[key] = val;
+          els.sliderVals[key].textContent = val;
+          renderEditorCanvas();
+        });
+      });
+
+      // Sello de fecha
+      els.btnToggleDateStamp.addEventListener('click', () => {
+        state.dateStamp = !state.dateStamp;
+        if (state.dateStamp) {
+          els.dateStampDot.classList.replace('bg-zinc-600', 'bg-amber-500');
+          els.btnToggleDateStamp.classList.replace('text-zinc-400', 'text-amber-400');
+        } else {
+          els.dateStampDot.classList.replace('bg-amber-500', 'bg-zinc-600');
+          els.btnToggleDateStamp.classList.replace('text-amber-400', 'text-zinc-400');
+        }
+        renderEditorCanvas();
+      });
+
+      // Acciones de editor
+      els.btnResetEditor.addEventListener('click', resetEditor);
+      els.btnDownloadPhoto.addEventListener('click', () => downloadPhoto('jpeg'));
+      els.btnDownloadPNG.addEventListener('click', () => downloadPhoto('png'));
+    }
+
+    // --- 15. INICIALIZACIÓN ---
+    window.addEventListener('load', () => {
+      renderFilmStrips();
+      setGrid('thirds');
+      setPose('none');
+      initEvents();
+      startCamera();
+    });
+  </script>
+</body>
+</html>
